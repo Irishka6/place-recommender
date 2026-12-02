@@ -7,17 +7,20 @@ import re
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-# Ваши "Авторизационные данные" GigaChat
-GIGACHAT_CREDENTIALS = "MDFhMWJmZjItOWRjNi03NzM4LTk0OTYtOTQwZDcyZDQ3MjBmOjMxZWZkNDY2LTI0MDAtNDA3Mi05MzkxLTQ5YjQ3MzIxNDBhYQ=="
+if __package__:
+    from .config import load_config
+else:
+    from config import load_config
 
 
 def get_access_token():
+    gigachat_credentials = load_config()["gigachat_credentials"]
     url = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
     headers = {
         'Content-Type': 'application/x-www-form-urlencoded',
         'Accept': 'application/json',
         'RqUID': str(uuid.uuid4()),
-        'Authorization': f'Basic {GIGACHAT_CREDENTIALS}'
+        'Authorization': f'Basic {gigachat_credentials}'
     }
     try:
         response = requests.post(url, headers=headers, data='scope=GIGACHAT_API_PERS', verify=False)
@@ -98,7 +101,7 @@ def main():
     token = get_access_token()
 
     if not token:
-        print("Ошибка токена. Проверьте GIGACHAT_CREDENTIALS.")
+        print("Ошибка токена. Проверьте поле gigachat_credentials в config.json.")
         conn.close()
         return
 
