@@ -1,11 +1,55 @@
+import logging
 import os
 import sqlite3
+import threading
+import time
+from contextlib import asynccontextmanager
+from typing import List
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from typing import List
 
-app = FastAPI()
+from scripts import run_pipeline
+
+
+logger = logging.getLogger(__name__)
+PIPELINE_INTERVAL_SECONDS = 10 * 60
+
+
+def run_pipeline_periodically(stop_event: threading.Event) -> None:
+    while not stop_event.is_set():
+        cycle_started = time.monotonic()
+        try:
+            run_pipeline.main()
+        except Exception:
+            logger.exception("Ошибка выполнения фонового пайплайна.")
+
+        delay = max(0, PIPELINE_INTERVAL_SECONDS - (time.monotonic() - cycle_started))
+        if stop_event.wait(delay):
+            break
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop_event = threading.Event()
+    worker = threading.Thread(
+        target=run_pipeline_periodically,
+        args=(stop_event,),
+        name="data-pipeline",
+        daemon=True,
+    )
+    worker.start()
+    try:
+        yield
+    finally:
+        stop_event.set()
+        worker.join(timeout=5)
+        if worker.is_alive():
+            logger.warning("Фоновый пайплайн продолжает работу после остановки приложения.")
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 class SearchRequest(BaseModel):
@@ -164,3 +208,9 @@ def get_tags():
 
 
 app.mount("/", StaticFiles(directory="static", html=True), name="static")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=8000)

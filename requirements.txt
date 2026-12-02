@@ -1,5 +1,6 @@
 ﻿Flask
 requests
+selenium
 python-dotenv
 uvicorn
 fastapi
