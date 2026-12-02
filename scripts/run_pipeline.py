@@ -1,6 +1,9 @@
-import parser
-import selenium_parser
-import ai_builder
+if __package__:
+    from . import ai_builder, parser, selenium_parser
+else:
+    import ai_builder
+    import parser
+    import selenium_parser
 
 
 def main():
