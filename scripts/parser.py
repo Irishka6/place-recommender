@@ -1,204 +1,133 @@
 import os
+import json
 import sqlite3
 import requests
-import uuid
-import urllib3
-import re
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-
-# Ваши "Авторизационные данные" GigaChat
-GIGACHAT_CREDENTIALS = "MDFhMWJmZjItOWRjNi03NzM4LTk0OTYtOTQwZDcyZDQ3MjBmOjMxZWZkNDY2LTI0MDAtNDA3Mi05MzkxLTQ5YjQ3MzIxNDBhYQ=="
-
-# Расширенный список из 300 тегов
-ALLOWED_TAGS = [
-    "#история", "#искусство", "#архитектура", "#классика", "#живопись", "#музей", "#выставка", "#скульптуры",
-    "#красота", "#современное_искусство", "#кремль", "#религия", "#святыня", "#храм", "#церковь",
-    "#история_россии", "#история_города", "#советская_эпоха", "#ссср", "#ностальгия", "#старина", "#древность",
-    "#наука", "#археология", "#геология", "#этнография", "#биология", "#природа", "#парк", "#зеленая_территория",
-    "#прогулка", "#тишина", "#уют", "#атмосферно", "#вдохновение", "#отдых", "#для_детей", "#для_всей_семьи",
-    "#интерактив", "#мастер_класс", "#экскурсия", "#гид", "#познавательно", "#вкусная_еда", "#ресторан", "#кафе",
-    "#вкусный_кофе", "#русская_кухня", "#национальная_кухня", "#интерьер", "#красивый_вид", "#панорама", "#смотровая",
-    "#фото", "#инстаграмно", "#дорого", "#бюджетно", "#бесплатно", "#современность", "#креатив",
-    "#импрессионисты", "#картинная_галерея", "#антракт", "#выставки_искусства", "#удобства_для_посетителей",
-    "#культурное_пространство", "#рекорды", "#интересно", "#старая_жизнь", "#старорусь", "#галерея",
-    "#культурная_атмосфера", "#творческое_пространство", "#фрески", "#мощи", "#путешествие_во_времени",
-    "#музей_ссср", "#красивый_антураж", "#портрет", "#русское_искусство", "#книга", "#москва", "#реализм",
-    "#искусствоведение", "#городское_возвышение", "#галерея_шилова", "#высокий_уровень_обслуживания",
-    "#путешествия_по_историческим_местам", "#классный_магазин", "#уютная_атмосфера", "#вкусный_кофе_при_экскурсии",
-    "#культурный_туризм", "#интересные_выставки", "#музей_архитектуры", "#культурное_образование",
-    "#художественный_музей", "#государственная_галерея", "#новая_экспозиция", "#выставка_цветов",
-    "#интерактивные_выставки", "#обновление_экспозиций", "#благодать", "#окаменелости", "#горные_породы",
-    "#классическая_музыка", "#верещагин", "#отечественная_война", "#культурное_место", "#алмазные_камни",
-    "#историческая_гордость", "#музеи_россии", "#красная_улица", "#зоомузей", "#образование", "#музеи_москвы",
-    "#интересные_места", "#путешествия", "#храм_василия_блаженного", "#сувениры", "#русская_культура",
-    "#утварь", "#цари", "#памятник_культуры", "#духовность", "#христианская_выставка", "#патриотизм",
-    "#выставка_в_манеже", "#вера", "#исторический_комплекс", "#жилые_усадьбы", "#уютная_территория",
-    "#концерты", "#московская_кухня", "#памятник", "#городская_культура", "#рестораны", "#живая_музыка",
-    "#старинные_конструкции", "#тихое_место", "#неон", "#вечерние_прогулки", "#артплей", "#винзавод",
-    "#хлебозавод", "#дизайн_завод", "#урбанистика", "#модерн", "#эклектика", "#барокко", "#готика",
-    "#ренессанс", "#романтизм", "#символизм", "#авангард", "#конструктивизм", "#сталинский_ампир",
-    "#советский_модернизм", "#брутализм", "#хай_тек", "#постмодернизм", "#минимализм", "#лофт",
-    "#стрит_арт", "#граффити", "#паблик_арт", "#инсталляция", "#перформанс", "#медиа_арт",
-    "#саунд_арт", "#кинетическое_искусство", "#виртуальная_реальность", "#дополненная_реальность",
-    "#иммерсивность", "#квест", "#игра", "#развлечение", "#шоу", "#концерт", "#фестиваль",
-    "#ярмарка", "#маркет", "#барахолка", "#блошиный_рынок", "#антиквариат", "#винтаж", "#сувениры",
-    "#подарки", "#хендмейд", "#крафт", "#локальные_бренды", "#мода", "#дизайн", "#архитектура",
-    "#интерьер", "#декор", "#мебель", "#посуда", "#керамика", "#текстиль", "#украшения",
-    "#книги", "#комиксы", "#настольные_игры", "#видеоигры", "#кино", "#театр", "#музыка",
-    "#танец", "#спорт", "#фитнес", "#йога", "#медитация", "#здоровый_образ_жизни", "#экология",
-    "#природа", "#животные", "#растения", "#цветы", "#деревья", "#парк", "#сквер", "#сад",
-    "#лес", "#река", "#озеро", "#пруд", "#фонтан", "#водопад", "#горы", "#скалы", "#пещера",
-    "#пляж", "#набережная", "#мост", "#смотровая_площадка", "#панорама", "#закат", "#рассвет",
-    "#звездное_небо", "#космос", "#наука", "#технологии", "#изобретения", "#роботы", "#ии",
-    "#будущее", "#история", "#археология", "#палеонтология", "#этнография", "#антропология",
-    "#география", "#путешествия", "#туризм", "#приключения", "#экстрим", "#отдых", "#релакс",
-    "#спа", "#массаж", "#баня", "#сауна", "#бассейн", "#аквапарк", "#парк_аттракционов",
-    "#зоопарк", "#океанариум", "#дельфинарий", "#планетарий", "#цирк", "#каток", "#роллердром",
-    "#скейтпарк", "#веловЕзда", "#картинг", "#боулинг", "#бильярд", "#клуб", "#бар", "#паб",
-    "#кафе", "#ресторан", "#кофейня", "#пекарня", "#кондитерская", "#пиццерия", "#суши",
-    "#бургерная", "#шаурма", "#уличная_еда", "#фастфуд", "#здоровая_еда", "#вегетарианство",
-    "#веганство", "#сыроедение", "#без_глютена", "#без_сахара", "#напитки", "#чай", "#кофе",
-    "#какао", "#соки", "#смузи", "#лимонад", "#пиво", "#вино", "#коктейли", "#крепкий_алкоголь",
-    "#дегустация", "#мастер_класс", "#лекция", "#семинар", "#тренинг", "#курсы", "#обучение",
-    "#образование", "#развитие", "#самопознание", "#психология", "#эзотерика", "#астрология",
-    "#таро", "#магия", "#мистика", "#религия", "#духовность", "#философия", "#искусство",
-    "#литература", "#поэзия", "#проза", "#живопись", "#графика", "#скульптура", "#фотография",
-    "#кинематограф", "#театр", "#музыка", "#танец", "#архитектура", "#дизайн", "#мода",
-    "#красота", "#стиль", "#косметика", "#парфюмерия", "#уход_за_собой", "#шопинг", "#покупки",
-    "#скидки", "#распродажа", "#акции", "#подарки", "#праздник", "#день_рождения", "#свадьба",
-    "#юбилей", "#корпоратив", "#вечеринка", "#свидание", "#встреча", "#общение", "#знакомства",
-    "#друзья", "#семья", "#дети", "#родители", "#любовь", "#романтика", "#счастье", "#радость",
-    "#веселье", "#смех", "#улыбка", "#позитив", "#вдохновение", "#творчество", "#креатив",
-    "#идея", "#мечта", "#цель", "#успех", "#достижение", "#победа", "#рекорд", "#чемпион",
-    "#лидер", "#герой", "#звезда", "#легенда", "#миф", "#сказка", "#фэнтези", "#фантастика",
-    "#детектив", "#триллер", "#хоррор", "#драма", "#комедия", "#мелодрама", "#боевик", "#приключения"
-]
+API_KEY = "56570d62-1a63-427a-b4df-4786d2df927d"
 
 
-def get_access_token():
-    url = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
-    headers = {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Accept': 'application/json',
-        'RqUID': str(uuid.uuid4()),
-        'Authorization': f'Basic {GIGACHAT_CREDENTIALS}'
-    }
+def get_db_path():
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base_dir, 'data', 'database.db')
+
+
+def setup_db():
+    db_path = get_db_path()
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS Locations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT,
+            category TEXT,
+            address TEXT,
+            osm_id TEXT,
+            gis_id TEXT,
+            maps_url TEXT,
+            raw_description TEXT,
+            comments TEXT,
+            ai_summary TEXT,
+            rating REAL DEFAULT 5.0
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS Tags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT UNIQUE
+        )
+    ''')
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS Location_Tags (
+            location_id INTEGER,
+            tag_id INTEGER,
+            FOREIGN KEY(location_id) REFERENCES Locations(id),
+            FOREIGN KEY(tag_id) REFERENCES Tags(id),
+            UNIQUE(location_id, tag_id)
+        )
+    ''')
+
+    conn.commit()
+    return conn
+
+
+def search_2gis_places(category, api_key=API_KEY):
+    url = (
+        f"https://catalog.api.2gis.com/3.0/items"
+        f"?q={category}&location=37.61556,55.75222&radius=20000&page_size=10"
+        f"&fields=items.reviews&key={api_key}"
+    )
     try:
-        response = requests.post(url, headers=headers, data='scope=GIGACHAT_API_PERS', verify=False)
+        response = requests.get(url, timeout=15)
         if response.status_code == 200:
-            return response.json().get('access_token')
+            data = response.json()
+            if 'result' in data and 'items' in data['result']:
+                return data['result']['items']
         else:
-            print(f"Ошибка получения токена: {response.text}")
-            return None
+            print(f"Ошибка API 2GIS ({category}): статус {response.status_code}")
     except Exception as e:
-        print(f"Системная ошибка авторизации: {e}")
-        return None
-
-
-def generate_ai_data(combined_text, token):
-    url = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
-
-    tags_string = ", ".join(ALLOWED_TAGS)
-
-    system_prompt = f"""Ты — профессиональный гид-аналитик. Твоя задача — внимательно изучить сырое описание места и отзывы посетителей.
-    1. На их основе составь информативную и объективную выжимку (около 5-6 предложений).
-    2. В САМОМ КОНЦЕ текста ОБЯЗАТЕЛЬНО напиши от 2 до 5 хэштегов. 
-    ВАЖНОЕ ПРАВИЛО: Ты имеешь право использовать ТОЛЬКО хэштеги из следующего списка: {tags_string}. 
-    Категорически запрещено придумывать новые хэштеги! Если ничего не подходит идеально, выбери наиболее близкие по смыслу из предложенного списка.
-    Пиши обычным текстом, БЕЗ формата JSON."""
-
-    headers = {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'Authorization': f'Bearer {token}'
-    }
-
-    payload = {
-        "model": "GigaChat",
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Справочные данные и отзывы:\n{combined_text}"}
-        ],
-        "temperature": 0.1
-    }
-
-    try:
-        response = requests.post(url, headers=headers, json=payload, verify=False)
-        response.encoding = 'utf-8'
-
-        if response.status_code == 200:
-            raw_text = response.json()['choices'][0]['message']['content'].strip()
-
-            found_tags = list(set([t.lower() for t in re.findall(r'#\w+', raw_text)]))
-            valid_tags = [t for t in found_tags if t in ALLOWED_TAGS]
-
-            if not valid_tags:
-                valid_tags = ["#атмосферно", "#прогулка"]
-
-            summary = re.sub(r'#\w+', '', raw_text).strip()
-
-            return {"summary": summary, "tags": valid_tags}
-        else:
-            print(f"Ошибка API GigaChat: {response.status_code}")
-            return None
-    except Exception as e:
-        print(f"Ошибка ИИ: {e}")
-        return None
+        print(f"Ошибка поиска {category} в 2GIS: {e}")
+    return []
 
 
 def main():
-    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    DB_PATH = os.path.join(BASE_DIR, 'data', 'database.db')
-
-    conn = sqlite3.connect(DB_PATH)
+    conn = setup_db()
     cursor = conn.cursor()
+    categories = ['Музей', 'Парк', 'Ресторан', 'Кафе', 'Сквер', 'Усадьба', 'Галерея']
 
-    cursor.execute("SELECT id, title, raw_description, comments FROM Locations WHERE ai_summary IS NULL")
-    rows = cursor.fetchall()
+    print("Сбор базовых данных через API 2GIS...\n")
 
-    if not rows:
-        print("Все локации уже обработаны!")
-        conn.close()
-        return
+    for category in categories:
+        print(f" -> Категория: {category}")
+        places = search_2gis_places(category)
 
-    print(f"Найдено локаций для ИИ-обработки: {len(rows)}")
-    token = get_access_token()
+        for place in places:
+            try:
+                gis_id = str(place.get('id', ''))
+                if not gis_id:
+                    continue
 
-    if not token:
-        print("Ошибка токена. Проверьте GIGACHAT_CREDENTIALS.")
-        conn.close()
-        return
+                cursor.execute("SELECT id FROM Locations WHERE gis_id = ?", (gis_id,))
+                if cursor.fetchone():
+                    continue
 
-    for row_id, title, raw_desc, comments in rows:
-        print(f"Анализ: {title}...")
+                title = place.get('name', 'Без названия')
+                address = place.get('address_name', '')
+                maps_url = f"https://2gis.ru/moscow/firm/{gis_id}"
+                raw_text = f"Данные 2GIS: {json.dumps(place, ensure_ascii=False)}."
 
-        combined_text = f"ОПИСАНИЕ:\n{raw_desc}\n\nОТЗЫВЫ ПОСЕТИТЕЛЕЙ:\n{comments}"
+                # Извлекаем рейтинг из API (если есть) и округляем до 2 знаков
+                raw_rating = None
+                if isinstance(place.get('reviews'), dict):
+                    raw_rating = place['reviews'].get('general_rating')
+                if raw_rating is None:
+                    raw_rating = place.get('rating')
 
-        ai_result = generate_ai_data(combined_text, token)
+                try:
+                    rating = round(float(raw_rating), 2) if raw_rating is not None else None
+                except (ValueError, TypeError):
+                    rating = None
 
-        if ai_result:
-            summary = ai_result.get("summary", "")
-            tags = ai_result.get("tags", [])
+                # comments оставляем NULL — их заполнит selenium_parser.py
+                cursor.execute('''
+                    INSERT INTO Locations (title, category, address, osm_id, gis_id, maps_url, raw_description, comments, rating)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)
+                ''', (title, category, address, "", gis_id, maps_url, raw_text, rating))
 
-            cursor.execute("UPDATE Locations SET ai_summary = ? WHERE id = ?", (summary, row_id))
+                conn.commit()
+                rating_str = f"{rating:.2f}" if rating is not None else "подтянет Selenium"
+                print(f"    + {title} (Рейтинг: {rating_str})")
 
-            for tag in tags:
-                cursor.execute("INSERT OR IGNORE INTO Tags (name) VALUES (?)", (tag,))
-                cursor.execute("SELECT id FROM Tags WHERE name = ?", (tag,))
-                tag_id_row = cursor.fetchone()
-                if tag_id_row:
-                    tag_id = tag_id_row[0]
-                    cursor.execute("INSERT OR IGNORE INTO Location_Tags (location_id, tag_id) VALUES (?, ?)",
-                                   (row_id, tag_id))
-
-            conn.commit()
-            print(f"  + Успешно (Теги: {', '.join(tags)})")
-        else:
-            print("  - Ошибка генерации. Пропуск.")
+            except Exception as e:
+                print(f"    [!] Ошибка сохранения места: {e}")
+                continue
 
     conn.close()
-    print("ИИ-обработка завершена. Теги и описания добавлены в БД!")
+    print("\nСбор мест через API 2GIS завершён.")
 
 
 if __name__ == "__main__":
