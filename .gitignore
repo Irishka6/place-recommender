@@ -3,6 +3,7 @@
 .venv/
 venv/
 .env
+config.json
 .idea/
 .vscode/
 *.sqlite3

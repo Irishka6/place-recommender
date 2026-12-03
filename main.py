@@ -14,7 +14,7 @@ from scripts import run_pipeline
 
 
 logger = logging.getLogger(__name__)
-PIPELINE_INTERVAL_SECONDS = 10 * 60
+PIPELINE_INTERVAL_SECONDS = 12 * 60
 
 
 def run_pipeline_periodically(stop_event: threading.Event) -> None:
