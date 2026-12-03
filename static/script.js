@@ -1,6 +1,3 @@
-let currentUser = null;
-let searchHistory = [];
-
 async function init() {
     try {
         const response = await fetch('/api/tags');
@@ -226,77 +223,6 @@ async function handleSearch(e) {
     } catch (error) {
         console.error("Ошибка поиска:", error);
     }
-
-    // Сохраняем в историю только при ручном нажатии на кнопку "Найти"
-    if (e && currentUser) {
-        searchHistory.unshift({
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            searchQuery: searchString || 'Все места',
-            excluded: visitedRaw || 'Нет',
-            categories: selectedCategories.length ? selectedCategories.join(', ') : 'Все',
-            tags: selectedTags.length ? selectedTags.join(', ') : 'Любые'
-        });
-        renderHistory();
-    }
-}
-
-// ==========================================
-// ВКЛАДКИ И АВТОРИЗАЦИЯ
-// ==========================================
-function switchTab(tabName) {
-    document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
-        btn.classList.toggle('active', (tabName === 'search' && idx === 0) || (tabName === 'history' && idx === 1));
-    });
-    document.getElementById('tab-search').classList.toggle('active', tabName === 'search');
-    document.getElementById('tab-history').classList.toggle('active', tabName === 'history');
-    if (tabName === 'history') renderHistory();
-}
-
-function renderHistory() {
-    const container = document.getElementById('historyContainer');
-    if (!currentUser) {
-        container.innerHTML = `<div class="locked-message"><h3>Раздел доступен только авторизованным пользователям</h3><button class="btn" onclick="handleAuthClick()" style="margin-top: 1rem;">Войти</button></div>`;
-        return;
-    }
-    if (searchHistory.length === 0) {
-        container.innerHTML = `<div class="locked-message"><p>История поиска пока пуста.</p></div>`;
-        return;
-    }
-    container.innerHTML = `<h3 style="margin-bottom: 1rem;">Ваши недавние запросы</h3>` + searchHistory.map(item => `
-        <div class="history-item">
-            <div><strong>Искали:</strong> ${item.searchQuery} | <strong>Теги:</strong> ${item.tags}</div>
-            <span style="color: var(--text-muted); font-size: 0.85rem;">${item.time}</span>
-        </div>
-    `).join('');
-}
-
-function handleAuthClick() {
-    if (currentUser) {
-        currentUser = null;
-        searchHistory = [];
-        updateAuthUI();
-        renderHistory();
-    } else {
-        document.getElementById('authModal').classList.add('open');
-    }
-}
-
-function closeModal() { document.getElementById('authModal').classList.remove('open'); }
-
-function login(e) {
-    e.preventDefault();
-    const username = document.getElementById('username').value.trim();
-    if (username) {
-        currentUser = username;
-        updateAuthUI();
-        closeModal();
-        renderHistory();
-    }
-}
-
-function updateAuthUI() {
-    document.getElementById('userStatus').textContent = currentUser ? `👤 ${currentUser}` : 'Гость';
-    document.getElementById('authBtn').textContent = currentUser ? 'Выйти' : 'Войти';
 }
 
 init();

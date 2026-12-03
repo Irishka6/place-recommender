@@ -13,14 +13,8 @@
         <div class="logo">Гид<span>ПоМестам</span></div>
 
         <nav class="nav-tabs">
-            <button class="tab-btn active" onclick="switchTab('search')">Поиск мест</button>
-            <button class="tab-btn" onclick="switchTab('history')">История поиска</button>
+            <span class="tab-btn active">Поиск мест</span>
         </nav>
-
-        <div class="auth-section">
-            <span id="userStatus" style="font-size: 0.9rem; color: var(--text-muted);">Гость</span>
-            <button class="btn btn-outline" id="authBtn" onclick="handleAuthClick()">Войти</button>
-        </div>
     </header>
 
     <!-- Основной контент -->
@@ -72,8 +66,6 @@
                         <option value="name">По алфавиту (А–Я)</option>
                     </select>
                 </div>
-
-                <button type="submit" class="btn">Найти</button>
             </form>
 
             <!-- Сюда сразу рисуются карточки -->
@@ -81,31 +73,7 @@
                 <p style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 2rem;">Загрузка данных из базы...</p>
             </div>
         </section>
-
-        <section id="tab-history" class="tab-content">
-            <div class="history-list" id="historyContainer"></div>
-        </section>
     </main>
-
-    <div class="modal-overlay" id="authModal">
-        <div class="modal">
-            <div class="modal-header">
-                <h3>Авторизация</h3>
-                <button class="close-btn" onclick="closeModal()">×</button>
-            </div>
-            <form onsubmit="login(event)" style="display: flex; flex-direction: column; gap: 1rem;">
-                <div class="form-group">
-                    <label for="username">Логин</label>
-                    <input type="text" id="username" class="input-control" required placeholder="Введите ваше имя">
-                </div>
-                <div class="form-group">
-                    <label for="password">Пароль</label>
-                    <input type="password" id="password" class="input-control" required placeholder="••••••••">
-                </div>
-                <button type="submit" class="btn">Войти в аккаунт</button>
-            </form>
-        </div>
-    </div>
 
     <script src="script.js"></script>
 </body>
