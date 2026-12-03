@@ -14,7 +14,7 @@ from selenium.webdriver.edge.options import Options as EdgeOptions
 # --- НАСТРОЙКИ ---
 BROWSER = "edge"               # "edge", "chrome" или "yandex"
 YANDEX_DRIVER_PATH = r"D:\yandexdriver.exe"
-HEADLESS = False               # False — видно работу браузера
+HEADLESS = True               # False — видно работу браузера
 REPARSE_EMPTY = True           # True — перепарсит места, где раньше записалось "Отзывы скрыты или отсутствуют."
 
 
