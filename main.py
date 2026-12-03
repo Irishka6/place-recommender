@@ -1,5 +1,4 @@
 import logging
-import os
 import sqlite3
 import threading
 import time
@@ -8,9 +7,9 @@ from typing import List
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from scripts import run_pipeline
+from scripts.parser import get_db_path, setup_db
 
 
 logger = logging.getLogger(__name__)
@@ -18,10 +17,17 @@ PIPELINE_INTERVAL_SECONDS = 12 * 60
 
 
 def run_pipeline_periodically(stop_event: threading.Event) -> None:
+    try:
+        # Selenium загружается внутри фонового потока, а не при импорте API.
+        from scripts.run_pipeline import main as execute_pipeline
+    except Exception:
+        logger.exception("Не удалось импортировать пайплайн. Проверьте зависимости requirements.txt.")
+        return
+
     while not stop_event.is_set():
         cycle_started = time.monotonic()
         try:
-            run_pipeline.main()
+            execute_pipeline()
         except Exception:
             logger.exception("Ошибка выполнения фонового пайплайна.")
 
@@ -32,6 +38,10 @@ def run_pipeline_periodically(stop_event: threading.Event) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Инициализируем БД и фиксированный каталог до запуска API и фонового парсера.
+    db_connection = setup_db()
+    db_connection.close()
+
     stop_event = threading.Event()
     worker = threading.Thread(
         target=run_pipeline_periodically,
@@ -55,16 +65,13 @@ app = FastAPI(lifespan=lifespan)
 class SearchRequest(BaseModel):
     query: str = ""
     visited: str = ""
-    categories: List[str] = []
-    tags: List[str] = []
+    categories: List[str] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list)
     sortBy: str = "rating"
 
 
 def get_db_data():
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    DB_PATH = os.path.join(BASE_DIR, 'data', 'database.db')
-
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(get_db_path())
     conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
 
@@ -199,12 +206,15 @@ def search_places(req: SearchRequest):
 
 @app.get("/api/tags")
 def get_tags():
-    places = get_db_data()
-    tags_set = set()
-    for p in places:
-        for t in p.get("tags", []):
-            tags_set.add(t)
-    return sorted(list(tags_set))
+    """Возвращает весь неизменяемый словарь, даже если часть тегов пока не назначена."""
+    conn = sqlite3.connect(get_db_path())
+    try:
+        rows = conn.execute(
+            "SELECT name FROM Tags ORDER BY id"
+        ).fetchall()
+        return [row[0] for row in rows]
+    finally:
+        conn.close()
 
 
 app.mount("/", StaticFiles(directory="static", html=True), name="static")

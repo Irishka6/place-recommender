@@ -6,8 +6,10 @@ from urllib.parse import quote
 
 if __package__:
     from .config import load_config
+    from .tag_catalog_db import ensure_tag_catalog
 else:
     from config import load_config
+    from tag_catalog_db import ensure_tag_catalog
 
 PAGE_SIZE = 10
 
@@ -42,8 +44,9 @@ def setup_db():
 
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS Tags (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT UNIQUE
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            group_name TEXT NOT NULL DEFAULT ''
         )
     ''')
 
@@ -64,6 +67,7 @@ def setup_db():
         )
     ''')
 
+    ensure_tag_catalog(conn)
     conn.commit()
     return conn
 
