@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from scripts.parser import get_db_path, setup_db
 
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(name)
 PIPELINE_INTERVAL_SECONDS = 12 * 60
 
 
@@ -206,11 +206,22 @@ def search_places(req: SearchRequest):
 
 @app.get("/api/tags")
 def get_tags():
-    """Возвращает весь неизменяемый словарь, даже если часть тегов пока не назначена."""
+    """Возвращает теги, назначенные хотя бы одной доступной для поиска локации."""
     conn = sqlite3.connect(get_db_path())
     try:
         rows = conn.execute(
-            "SELECT name FROM Tags ORDER BY id"
+            """
+            SELECT t.name
+            FROM Tags AS t
+            WHERE EXISTS (
+                SELECT 1
+                FROM Location_Tags AS lt
+                JOIN Locations AS l ON l.id = lt.location_id
+                WHERE lt.tag_id = t.id
+                  AND l.ai_summary IS NOT NULL
+            )
+            ORDER BY t.id
+            """
         ).fetchall()
         return [row[0] for row in rows]
     finally:
@@ -220,7 +231,7 @@ def get_tags():
 app.mount("/", StaticFiles(directory="static", html=True), name="static")
 
 
-if __name__ == "__main__":
+if name == "main":
     import uvicorn
 
     uvicorn.run(app, host="127.0.0.1", port=8000)
