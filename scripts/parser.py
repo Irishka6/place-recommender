@@ -163,7 +163,8 @@ def main():
 
         places, ok = search_2gis_places(category, api_key, page=page)
         if not ok:
-            # Сетевая/временная ошибка — не меняем страницу, повторим в следующий раз
+            save_next_page(conn, cursor, category, 1)
+            print(f"    [i] Cледующий запуск начнётся со стр. 1")
             continue
 
         if not places:
